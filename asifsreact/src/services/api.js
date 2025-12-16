@@ -1,5 +1,5 @@
 // API Base URL - Backend server URL
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = 'https://backend-xcy2.onrender.com/api';
 
 // Helper function to make API calls
 const apiCall = async (endpoint, options = {}) => {
@@ -644,6 +644,224 @@ export const isAuthenticated = () => {
   return !!localStorage.getItem('authToken') && !!getStoredUser();
 };
 
+// Feedback API
+export const feedbackAPI = {
+  getAll: async () => {
+    try {
+      const data = await apiCall('/feedbacks');
+      return data.feedbacks || [];
+    } catch (error) {
+      console.error('Failed to fetch feedbacks from API, using localStorage:', error);
+      // Try to get Google Forms responses first
+      const googleFeedbacks = await feedbackAPI.getGoogleFormResponses();
+      if (googleFeedbacks.length > 0) {
+        return googleFeedbacks;
+      }
+      return JSON.parse(localStorage.getItem('feedbacks') || '[]');
+    }
+  },
+  
+  getGoogleFormResponses: async () => {
+    try {
+      // Try multiple URL formats for Google Sheets
+      const SHEET_ID = '1T5_6NUm4_Kh7IGeIJx78XYvC4ULxHyh6ji5T7GxNy5k';
+      const CSV_URLS = [
+        `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`,
+        `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv`,
+        `https://docs.google.com/spreadsheets/u/0/d/${SHEET_ID}/export?format=csv&gid=0`
+      ];
+      
+      let response;
+      let csvText;
+      
+      // Try each URL format
+      for (const CSV_URL of CSV_URLS) {
+        try {
+          console.log('Trying URL:', CSV_URL);
+          response = await fetch(CSV_URL);
+          
+          if (response.ok) {
+            csvText = await response.text();
+            
+            // Check if we got actual CSV data (not HTML)
+            if (!csvText.includes('<!DOCTYPE html>') && csvText.includes(',')) {
+              console.log('Successfully fetched CSV data from:', CSV_URL);
+              break;
+            }
+          }
+        } catch (error) {
+          console.log('Failed with URL:', CSV_URL, error.message);
+          continue;
+        }
+      }
+      
+      if (!csvText || csvText.includes('<!DOCTYPE html>')) {
+        throw new Error('Could not access Google Sheets data. Please ensure sheet is published to web.');
+      }
+      
+      console.log('Full CSV data received:');
+      console.log(csvText);
+      console.log('First 3 lines:');
+      csvText.split('\n').slice(0, 3).forEach((line, i) => {
+        console.log(`Line ${i}: ${line}`);
+      });
+      
+      // Parse CSV data properly handling quoted fields
+      const parseCSVLine = (line) => {
+        const result = [];
+        let current = '';
+        let inQuotes = false;
+        
+        for (let i = 0; i < line.length; i++) {
+          const char = line[i];
+          
+          if (char === '"') {
+            inQuotes = !inQuotes;
+          } else if (char === ',' && !inQuotes) {
+            result.push(current.trim());
+            current = '';
+          } else {
+            current += char;
+          }
+        }
+        result.push(current.trim());
+        return result;
+      };
+      
+      const lines = csvText.split('\n').filter(line => line.trim());
+      if (lines.length <= 1) {
+        console.log('No data rows found in CSV');
+        return [];
+      }
+      
+      const headers = parseCSVLine(lines[0]);
+      console.log('CSV headers:', headers);
+      console.log('Header count:', headers.length);
+      
+      const feedbacks = [];
+      
+      for (let i = 1; i < lines.length; i++) {
+        const values = parseCSVLine(lines[i]);
+        console.log(`Row ${i} values:`, values);
+        console.log(`Row ${i} mapping:`);
+        headers.forEach((header, index) => {
+          console.log(`  Column ${index} - ${header}: ${values[index]}`);
+        });
+        
+        // Look for the overall satisfaction rating
+        console.log('Looking for overall satisfaction rating in columns 1-5:');
+        for (let col = 1; col <= 5; col++) {
+          if (values[col] && !isNaN(parseInt(values[col])) && parseInt(values[col]) >= 1 && parseInt(values[col]) <= 5) {
+            console.log(`  Possible rating in column ${col}: ${values[col]}`);
+          }
+        }
+        
+        if (values.length >= 10) {
+          // Based on your Google Form structure:
+          // Column 0: Timestamp
+          // Column 1: Date of Visit/Last Online Order
+          // Column 2: Overall satisfaction rating (1-5)
+          // Column 3-7: Rating aspects (Quality, Availability, Cleanliness, Staff, Checkout)
+          // Column 8: Shopping frequency
+          // Column 9: Products purchased
+          // Column 10: What would you change (feedback text)
+          // Column 11: Would recommend
+          // Column 12: Email (optional)
+          
+          const feedback = {
+            _id: `google_${i}_${Date.now()}`,
+            id: `google_${i}_${Date.now()}`,
+            customerName: 'Customer', // No name field in your form
+            email: values[12] || 'Not provided', // Email is last column
+            rating: parseInt(values[2]) || 5, // Overall satisfaction rating
+            feedback: values[10] || 'No feedback provided', // "What would you change" field
+            category: 'google_form',
+            date: new Date(values[0]),
+            createdAt: values[0],
+            orderId: `GF${Date.now().toString().slice(-6)}`,
+            status: 'new',
+            source: 'google_forms',
+            // Additional data from your form
+            visitDate: values[1],
+            qualityRating: values[3],
+            availabilityRating: values[4],
+            cleanlinessRating: values[5],
+            staffRating: values[6],
+            checkoutRating: values[7],
+            shoppingFrequency: values[8],
+            productsPurchased: values[9],
+            wouldRecommend: values[11]
+          };
+          
+          feedbacks.push(feedback);
+        }
+      }
+      
+      console.log('Parsed feedbacks:', feedbacks);
+      return feedbacks;
+      
+    } catch (error) {
+      console.error('Failed to fetch Google Sheets data via CSV:', error);
+      
+      // Fallback: Try using Google Sheets API URL
+      try {
+        const API_URL = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Sheet1?key=AIzaSyDummy`;
+        console.log('Trying fallback method...');
+        
+        // For now, return a message that the sheet needs to be public
+        console.warn('Google Sheets access failed. Please make sure the sheet is published to web.');
+        return [];
+        
+      } catch (fallbackError) {
+        console.error('Fallback method also failed:', fallbackError);
+        return [];
+      }
+    }
+  },
+  
+  create: async (feedbackData) => {
+    try {
+      const data = await apiCall('/feedbacks', {
+        method: 'POST',
+        body: JSON.stringify(feedbackData),
+      });
+      return data;
+    } catch (error) {
+      console.error('Failed to create feedback via API, using localStorage:', error);
+      const feedbacks = JSON.parse(localStorage.getItem('feedbacks') || '[]');
+      const newFeedback = {
+        _id: Date.now().toString(),
+        ...feedbackData,
+        createdAt: new Date().toISOString(),
+        status: 'new'
+      };
+      feedbacks.unshift(newFeedback);
+      localStorage.setItem('feedbacks', JSON.stringify(feedbacks));
+      return { feedback: newFeedback, message: 'Feedback submitted successfully' };
+    }
+  },
+  
+  updateStatus: async (id, status) => {
+    try {
+      const data = await apiCall(`/feedbacks/${id}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ status }),
+      });
+      return data;
+    } catch (error) {
+      console.error('Failed to update feedback status via API, using localStorage:', error);
+      const feedbacks = JSON.parse(localStorage.getItem('feedbacks') || '[]');
+      const feedbackIndex = feedbacks.findIndex(f => f._id === id || f.id === id);
+      if (feedbackIndex !== -1) {
+        feedbacks[feedbackIndex].status = status;
+        localStorage.setItem('feedbacks', JSON.stringify(feedbacks));
+        return { message: 'Feedback status updated successfully' };
+      }
+      throw new Error('Feedback not found');
+    }
+  }
+};
+
 export default {
   authAPI,
   productsAPI,
@@ -651,6 +869,7 @@ export default {
   usersAPI,
   contactAPI,
   adminAPI,
+  feedbackAPI,
   getStoredUser,
   isAuthenticated,
 };

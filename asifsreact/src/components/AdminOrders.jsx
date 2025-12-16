@@ -74,9 +74,14 @@ const AdminOrders = ({ currentPage, setCurrentPage, handleLogout, user }) => {
       />
       <div className="admin-main">
         <div className="page-content">
-          <div className="page-header">
-            <h1><i className="fas fa-shopping-cart"></i> Order Management</h1>
-            <p>Manage customer orders and deliveries</p>
+          <div className="orders-hero-section">
+            <div className="orders-welcome">
+              <h1><i className="fas fa-shopping-cart"></i> Order Management</h1>
+              <p>Track and manage customer orders efficiently with real-time updates</p>
+            </div>
+            <div className="orders-image">
+              <img src="https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400&h=250&fit=crop" alt="Order Management" />
+            </div>
           </div>
           <div className="container">
             <div className="orders-table-container">

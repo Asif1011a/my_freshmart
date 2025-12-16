@@ -79,9 +79,14 @@ const AdminProfile = ({ showNotification, user, currentPage, setCurrentPage, han
       />
       
       <div className="page-content">
-        <div className="page-header">
-          <h1><i className="fas fa-user-shield"></i> Admin Profile</h1>
-          <p>Manage admin accounts and settings</p>
+        <div className="profile-hero-section">
+          <div className="profile-welcome">
+            <h1><i className="fas fa-user-shield"></i> Admin Profile</h1>
+            <p>Manage your profile and create new administrator accounts</p>
+          </div>
+          <div className="profile-image">
+            <img src="https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=250&fit=crop" alt="Admin Profile" />
+          </div>
         </div>
 
         <div className="container">

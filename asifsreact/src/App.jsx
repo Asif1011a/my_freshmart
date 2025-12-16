@@ -9,6 +9,9 @@ import AdminProducts from './components/AdminProducts';
 import AdminOrders from './components/AdminOrders';
 import AdminCustomers from './components/AdminCustomers';
 import AdminProfile from './components/AdminProfile';
+import AdminFeedbacks from './components/AdminFeedbacks';
+import BannerSlider from './components/BannerSlider';
+import FeedbackForm from './components/FeedbackForm';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('home');
@@ -33,6 +36,10 @@ function App() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [forgotPasswordErrors, setForgotPasswordErrors] = useState({});
+  const [helpSearchQuery, setHelpSearchQuery] = useState('');
+  const [selectedHelpCategory, setSelectedHelpCategory] = useState('all');
+  const [expandedFAQ, setExpandedFAQ] = useState(null);
+
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -43,6 +50,26 @@ function App() {
     if (storedUser) {
       setUser(storedUser);
     }
+  }, []);
+
+  // Handle URL hash routing for feedback
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.substring(1);
+      if (hash === 'feedback') {
+        setCurrentPage('feedback');
+      }
+    };
+    
+    // Check initial hash
+    handleHashChange();
+    
+    // Listen for hash changes
+    window.addEventListener('hashchange', handleHashChange);
+    
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+    };
   }, []);
 
   // Load products from backend
@@ -66,7 +93,8 @@ function App() {
           { id: 2, name: 'Wheat Flour', price: 45, oldPrice: 55, category: 'flour', image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=300&h=200&fit=crop', rating: 4.2, discount: '18% OFF', inStock: true },
           { id: 3, name: 'Toor Dal', price: 85, oldPrice: 100, category: 'dal', image: 'https://images.unsplash.com/photo-1583258292688-d0213dc5a3a8?w=300&h=200&fit=crop', rating: 4.3, discount: '15% OFF', inStock: true },
           { id: 4, name: 'Sunflower Oil', price: 140, oldPrice: 160, category: 'oil', image: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=300&h=200&fit=crop', rating: 4.1, discount: '12% OFF', inStock: true },
-          { id: 5, name: 'Turmeric Powder', price: 35, oldPrice: 45, category: 'spices', image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=300&h=200&fit=crop', rating: 4.4, discount: '22% OFF', inStock: true }
+          { id: 5, name: 'Turmeric Powder', price: 35, oldPrice: 45, category: 'spices', image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=300&h=200&fit=crop', rating: 4.4, discount: '22% OFF', inStock: true },
+          { id: 6, name: 'Organic Honey', price: 180, oldPrice: 220, category: 'organic', image: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=300&h=200&fit=crop', rating: 4.7, discount: '18% OFF', inStock: true }
         ]);
       } finally {
         setLoading(false);
@@ -104,6 +132,8 @@ function App() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showMobileMenu]);
 
+
+
   const categories = [
     { id: 'all', name: 'All Products', icon: '🛒', count: products.length, color: '#667eea', bgImage: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=300&h=200&fit=crop' },
     { id: 'flour', name: 'Flours & Grains', icon: '🌾', count: products.filter(p => p.category === 'flour').length, color: '#f093fb', bgImage: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=300&h=200&fit=crop' },
@@ -128,6 +158,12 @@ function App() {
   };
 
   const addToCart = (product) => {
+    if (!user) {
+      showNotification('Please login to shop!');
+      setCurrentPage('login');
+      return;
+    }
+    
     const existingItem = cartItems.find(item => item.id === product.id);
     if (existingItem) {
       setCartItems(cartItems.map(item => 
@@ -395,23 +431,22 @@ function App() {
         </div>
       </section>
 
+      {/* Banner Slider */}
+      <BannerSlider setCurrentPage={setCurrentPage} />
+
       <section className="section">
         <div className="container">
           <div className="section-header">
             <h2><i className="fas fa-fire"></i> Today's Special Offers</h2>
             <p>Limited time deals on your favorite products</p>
+
           </div>
-          <div className="products-grid">
-          {products.slice(0, 5).map(product => (
+          <div className="special-offers-grid">
+          {products.slice(0, 4).map(product => (
             <div key={product.id} className="product-card">
               <div className="product-badge">{product.discount}</div>
               <div className="product-image">
                 <img src={product.image} alt={product.name} />
-                <div className="product-overlay">
-                  <button className="btn btn-primary btn-sm" onClick={() => addToCart(product)}>
-                    <i className="fas fa-plus"></i> Add
-                  </button>
-                </div>
               </div>
               <div className="product-info">
                 <h3>{product.name}</h3>
@@ -427,6 +462,23 @@ function App() {
                   <span className="old-price">₹{product.oldPrice}</span>
                   <span className="new-price">₹{product.price}</span>
                 </div>
+              </div>
+              <div className="product-actions">
+                {cartItems.find(item => item.id === product.id) ? (
+                  <div className="quantity-controls">
+                    <button className="qty-btn" onClick={() => removeFromCart(product.id)}>
+                      <i className="fas fa-minus"></i>
+                    </button>
+                    <span className="quantity">{cartItems.find(item => item.id === product.id)?.quantity || 0}</span>
+                    <button className="qty-btn" onClick={() => addToCart(product)}>
+                      <i className="fas fa-plus"></i>
+                    </button>
+                  </div>
+                ) : (
+                  <button className="add-to-cart-btn" onClick={() => addToCart(product)}>
+                    <i className="fas fa-plus"></i> Add to Cart
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -578,27 +630,6 @@ function App() {
                   {!product.inStock && <div className="out-of-stock-badge">Out of Stock</div>}
                   <div className="product-image">
                     <img src={product.image} alt={product.name} />
-                    <div className="product-overlay">
-                    {cartItems.find(item => item.id === product.id) ? (
-                      <div className="quantity-controls">
-                        <button className="qty-btn" onClick={() => removeFromCart(product.id)}>
-                          <i className="fas fa-minus"></i>
-                        </button>
-                        <span className="quantity">{cartItems.find(item => item.id === product.id)?.quantity || 0}</span>
-                        <button className="qty-btn" onClick={() => addToCart(product)}>
-                          <i className="fas fa-plus"></i>
-                        </button>
-                      </div>
-                    ) : (
-                      <button 
-                        className="btn btn-primary btn-sm" 
-                        onClick={() => addToCart(product)}
-                        disabled={!product.inStock}
-                      >
-                        <i className="fas fa-plus"></i> {product.inStock ? 'Add' : 'Unavailable'}
-                      </button>
-                    )}
-                    </div>
                   </div>
                   <div className="product-info">
                     <h3>{product.name}</h3>
@@ -614,6 +645,27 @@ function App() {
                       <span className="old-price">₹{product.oldPrice}</span>
                       <span className="new-price">₹{product.price}</span>
                     </div>
+                  </div>
+                  <div className="product-actions">
+                    {cartItems.find(item => item.id === product.id) ? (
+                      <div className="quantity-controls">
+                        <button className="qty-btn" onClick={() => removeFromCart(product.id)}>
+                          <i className="fas fa-minus"></i>
+                        </button>
+                        <span className="quantity">{cartItems.find(item => item.id === product.id)?.quantity || 0}</span>
+                        <button className="qty-btn" onClick={() => addToCart(product)}>
+                          <i className="fas fa-plus"></i>
+                        </button>
+                      </div>
+                    ) : (
+                      <button 
+                        className="add-to-cart-btn" 
+                        onClick={() => addToCart(product)}
+                        disabled={!product.inStock}
+                      >
+                        <i className="fas fa-plus"></i> {product.inStock ? 'Add to Cart' : 'Unavailable'}
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1070,94 +1122,1158 @@ function App() {
   );
 
   const TermsPage = () => (
-    <div className="page-content">
-      <div className="page-header">
-        <h1><i className="fas fa-file-contract"></i> Terms & Conditions</h1>
-        <p>Please read these terms carefully before using our services</p>
+    <div className="page-content legal-page">
+      <div className="legal-hero">
+        <div className="legal-hero-bg"></div>
+        <div className="container">
+          <div className="legal-hero-content">
+            <div className="legal-icon-wrapper">
+              <i className="fas fa-file-contract"></i>
+            </div>
+            <h1>Terms & Conditions</h1>
+            <p>Please read these terms carefully before using our services</p>
+            <div className="legal-breadcrumb">
+              <span onClick={() => setCurrentPage('home')}>Home</span>
+              <i className="fas fa-chevron-right"></i>
+              <span>Terms & Conditions</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <div className="legal-content">
-        <section>
-          <h2>1. Acceptance of Terms</h2>
-          <p>By using FreshMart services, you agree to be bound by these Terms and Conditions.</p>
-        </section>
-        <section>
-          <h2>2. Service Description</h2>
-          <p>FreshMart provides online grocery ordering and delivery services. We aim to deliver within 10 minutes but delivery times may vary based on location and availability.</p>
-        </section>
-        <section>
-          <h2>3. User Responsibilities</h2>
-          <p>Users must provide accurate information, maintain account security, and use services lawfully.</p>
-        </section>
-        <section>
-          <h2>4. Payment Terms</h2>
-          <p>All payments must be made at the time of order placement. We accept various payment methods including cards, UPI, and cash on delivery.</p>
-        </section>
-        <section>
-          <h2>5. Cancellation Policy</h2>
-          <p>Orders can be cancelled within 2 minutes of placement. After preparation begins, cancellation may not be possible.</p>
-        </section>
+      
+      <div className="container">
+        <div className="legal-content-wrapper">
+          <div className="legal-sidebar">
+            <div className="legal-nav">
+              <h3><i className="fas fa-list"></i> Quick Navigation</h3>
+              <ul>
+                <li><a href="#acceptance">Acceptance of Terms</a></li>
+                <li><a href="#service">Service Description</a></li>
+                <li><a href="#responsibilities">User Responsibilities</a></li>
+                <li><a href="#payment">Payment Terms</a></li>
+                <li><a href="#cancellation">Cancellation Policy</a></li>
+                <li><a href="#liability">Liability</a></li>
+                <li><a href="#privacy">Privacy</a></li>
+                <li><a href="#modifications">Modifications</a></li>
+              </ul>
+            </div>
+            <div className="legal-contact-card">
+              <h4><i className="fas fa-question-circle"></i> Need Help?</h4>
+              <p>Have questions about our terms?</p>
+              <button className="btn btn-primary btn-sm" onClick={() => setCurrentPage('contact')}>
+                <i className="fas fa-phone"></i> Contact Us
+              </button>
+            </div>
+          </div>
+          
+          <div className="legal-main-content">
+            <div className="legal-last-updated">
+              <i className="fas fa-calendar-alt"></i>
+              <span>Last updated: January 15, 2024</span>
+            </div>
+            
+            <section id="acceptance" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">01</div>
+                <h2>Acceptance of Terms</h2>
+              </div>
+              <div className="section-content">
+                <p>By accessing and using FreshMart's services, you acknowledge that you have read, understood, and agree to be bound by these Terms and Conditions. If you do not agree with any part of these terms, please do not use our services.</p>
+                <div className="highlight-box">
+                  <i className="fas fa-info-circle"></i>
+                  <p>These terms constitute a legally binding agreement between you and FreshMart.</p>
+                </div>
+              </div>
+            </section>
+            
+            <section id="service" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">02</div>
+                <h2>Service Description</h2>
+              </div>
+              <div className="section-content">
+                <p>FreshMart provides online grocery ordering and delivery services through our platform. We strive to deliver fresh groceries within 10 minutes, though delivery times may vary based on:</p>
+                <ul className="feature-list">
+                  <li><i className="fas fa-map-marker-alt"></i> Your location and distance from our stores</li>
+                  <li><i className="fas fa-box"></i> Product availability and stock levels</li>
+                  <li><i className="fas fa-cloud-rain"></i> Weather conditions and traffic</li>
+                  <li><i className="fas fa-clock"></i> Peak hours and demand</li>
+                </ul>
+              </div>
+            </section>
+            
+            <section id="responsibilities" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">03</div>
+                <h2>User Responsibilities</h2>
+              </div>
+              <div className="section-content">
+                <p>As a user of our services, you agree to:</p>
+                <div className="responsibility-grid">
+                  <div className="responsibility-card">
+                    <i className="fas fa-user-check"></i>
+                    <h4>Accurate Information</h4>
+                    <p>Provide truthful and accurate personal and delivery information</p>
+                  </div>
+                  <div className="responsibility-card">
+                    <i className="fas fa-shield-alt"></i>
+                    <h4>Account Security</h4>
+                    <p>Maintain the confidentiality of your account credentials</p>
+                  </div>
+                  <div className="responsibility-card">
+                    <i className="fas fa-gavel"></i>
+                    <h4>Lawful Use</h4>
+                    <p>Use our services in compliance with applicable laws</p>
+                  </div>
+                  <div className="responsibility-card">
+                    <i className="fas fa-handshake"></i>
+                    <h4>Respectful Conduct</h4>
+                    <p>Treat our delivery personnel and support staff with respect</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="payment" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">04</div>
+                <h2>Payment Terms</h2>
+              </div>
+              <div className="section-content">
+                <p>All payments must be completed at the time of order placement. We accept the following payment methods:</p>
+                <div className="payment-methods">
+                  <div className="payment-method">
+                    <i className="fas fa-credit-card"></i>
+                    <span>Credit/Debit Cards</span>
+                  </div>
+                  <div className="payment-method">
+                    <i className="fas fa-mobile-alt"></i>
+                    <span>UPI Payments</span>
+                  </div>
+                  <div className="payment-method">
+                    <i className="fas fa-wallet"></i>
+                    <span>Digital Wallets</span>
+                  </div>
+                  <div className="payment-method">
+                    <i className="fas fa-money-bill-wave"></i>
+                    <span>Cash on Delivery</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="cancellation" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">05</div>
+                <h2>Cancellation Policy</h2>
+              </div>
+              <div className="section-content">
+                <div className="cancellation-timeline">
+                  <div className="timeline-item">
+                    <div className="timeline-icon success">
+                      <i className="fas fa-check"></i>
+                    </div>
+                    <div className="timeline-content">
+                      <h4>Within 2 Minutes</h4>
+                      <p>Full cancellation allowed with immediate refund</p>
+                    </div>
+                  </div>
+                  <div className="timeline-item">
+                    <div className="timeline-icon warning">
+                      <i className="fas fa-exclamation"></i>
+                    </div>
+                    <div className="timeline-content">
+                      <h4>After 2 Minutes</h4>
+                      <p>Cancellation subject to preparation status</p>
+                    </div>
+                  </div>
+                  <div className="timeline-item">
+                    <div className="timeline-icon danger">
+                      <i className="fas fa-times"></i>
+                    </div>
+                    <div className="timeline-content">
+                      <h4>Out for Delivery</h4>
+                      <p>Cancellation not possible once dispatched</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="liability" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">06</div>
+                <h2>Limitation of Liability</h2>
+              </div>
+              <div className="section-content">
+                <p>FreshMart's liability is limited to the value of your order. We are not responsible for indirect, incidental, or consequential damages.</p>
+              </div>
+            </section>
+            
+            <section id="privacy" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">07</div>
+                <h2>Privacy and Data Protection</h2>
+              </div>
+              <div className="section-content">
+                <p>Your privacy is important to us. Please review our Privacy Policy to understand how we collect, use, and protect your information.</p>
+                <button className="btn btn-outline" onClick={() => setCurrentPage('privacy')}>
+                  <i className="fas fa-shield-alt"></i> View Privacy Policy
+                </button>
+              </div>
+            </section>
+            
+            <section id="modifications" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">08</div>
+                <h2>Modifications to Terms</h2>
+              </div>
+              <div className="section-content">
+                <p>We reserve the right to modify these terms at any time. Changes will be effective immediately upon posting. Continued use of our services constitutes acceptance of modified terms.</p>
+              </div>
+            </section>
+          </div>
+        </div>
       </div>
     </div>
   );
 
   const PrivacyPage = () => (
-    <div className="page-content">
-      <div className="page-header">
-        <h1><i className="fas fa-shield-alt"></i> Privacy Policy</h1>
-        <p>Your privacy is important to us</p>
+    <div className="page-content legal-page">
+      <div className="legal-hero privacy-hero">
+        <div className="legal-hero-bg"></div>
+        <div className="container">
+          <div className="legal-hero-content">
+            <div className="legal-icon-wrapper">
+              <i className="fas fa-shield-alt"></i>
+            </div>
+            <h1>Privacy Policy</h1>
+            <p>Your privacy is our priority. Learn how we protect your data.</p>
+            <div className="legal-breadcrumb">
+              <span onClick={() => setCurrentPage('home')}>Home</span>
+              <i className="fas fa-chevron-right"></i>
+              <span>Privacy Policy</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <div className="legal-content">
-        <section>
-          <h2>1. Information We Collect</h2>
-          <p>We collect personal information including name, email, phone number, and delivery address to provide our services.</p>
-        </section>
-        <section>
-          <h2>2. How We Use Your Information</h2>
-          <p>Your information is used to process orders, communicate updates, improve services, and ensure secure transactions.</p>
-        </section>
-        <section>
-          <h2>3. Data Security</h2>
-          <p>We implement industry-standard security measures to protect your personal information from unauthorized access.</p>
-        </section>
-        <section>
-          <h2>4. Information Sharing</h2>
-          <p>We do not sell or share your personal information with third parties except as necessary to fulfill orders.</p>
-        </section>
-        <section>
-          <h2>5. Your Rights</h2>
-          <p>You have the right to access, update, or delete your personal information at any time.</p>
-        </section>
+      
+      <div className="container">
+        <div className="privacy-stats">
+          <div className="privacy-stat">
+            <div className="stat-icon">
+              <i className="fas fa-lock"></i>
+            </div>
+            <div className="stat-info">
+              <h3>256-bit</h3>
+              <p>SSL Encryption</p>
+            </div>
+          </div>
+          <div className="privacy-stat">
+            <div className="stat-icon">
+              <i className="fas fa-user-shield"></i>
+            </div>
+            <div className="stat-info">
+              <h3>GDPR</h3>
+              <p>Compliant</p>
+            </div>
+          </div>
+          <div className="privacy-stat">
+            <div className="stat-icon">
+              <i className="fas fa-database"></i>
+            </div>
+            <div className="stat-info">
+              <h3>Secure</h3>
+              <p>Data Storage</p>
+            </div>
+          </div>
+          <div className="privacy-stat">
+            <div className="stat-icon">
+              <i className="fas fa-eye-slash"></i>
+            </div>
+            <div className="stat-info">
+              <h3>No</h3>
+              <p>Data Selling</p>
+            </div>
+          </div>
+        </div>
+        
+        <div className="legal-content-wrapper">
+          <div className="legal-sidebar">
+            <div className="legal-nav">
+              <h3><i className="fas fa-list"></i> Privacy Topics</h3>
+              <ul>
+                <li><a href="#collection">Information Collection</a></li>
+                <li><a href="#usage">How We Use Data</a></li>
+                <li><a href="#security">Data Security</a></li>
+                <li><a href="#sharing">Information Sharing</a></li>
+                <li><a href="#rights">Your Rights</a></li>
+                <li><a href="#cookies">Cookies Policy</a></li>
+                <li><a href="#contact">Contact Us</a></li>
+              </ul>
+            </div>
+            <div className="privacy-promise">
+              <i className="fas fa-heart"></i>
+              <h4>Our Promise</h4>
+              <p>We never sell your personal data to third parties.</p>
+            </div>
+          </div>
+          
+          <div className="legal-main-content">
+            <div className="legal-last-updated">
+              <i className="fas fa-calendar-alt"></i>
+              <span>Last updated: January 15, 2024</span>
+            </div>
+            
+            <section id="collection" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">01</div>
+                <h2>Information We Collect</h2>
+              </div>
+              <div className="section-content">
+                <p>We collect information to provide better services to our users. Here's what we collect:</p>
+                <div className="data-types">
+                  <div className="data-type-card">
+                    <i className="fas fa-user"></i>
+                    <h4>Personal Information</h4>
+                    <ul>
+                      <li>Name and contact details</li>
+                      <li>Email address</li>
+                      <li>Phone number</li>
+                      <li>Delivery address</li>
+                    </ul>
+                  </div>
+                  <div className="data-type-card">
+                    <i className="fas fa-shopping-cart"></i>
+                    <h4>Order Information</h4>
+                    <ul>
+                      <li>Purchase history</li>
+                      <li>Product preferences</li>
+                      <li>Payment information</li>
+                      <li>Delivery preferences</li>
+                    </ul>
+                  </div>
+                  <div className="data-type-card">
+                    <i className="fas fa-chart-line"></i>
+                    <h4>Usage Data</h4>
+                    <ul>
+                      <li>App usage patterns</li>
+                      <li>Device information</li>
+                      <li>Location data</li>
+                      <li>Performance metrics</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="usage" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">02</div>
+                <h2>How We Use Your Information</h2>
+              </div>
+              <div className="section-content">
+                <div className="usage-purposes">
+                  <div className="purpose-item">
+                    <div className="purpose-icon">
+                      <i className="fas fa-truck"></i>
+                    </div>
+                    <div className="purpose-content">
+                      <h4>Order Processing & Delivery</h4>
+                      <p>To process your orders and ensure timely delivery to your location</p>
+                    </div>
+                  </div>
+                  <div className="purpose-item">
+                    <div className="purpose-icon">
+                      <i className="fas fa-bell"></i>
+                    </div>
+                    <div className="purpose-content">
+                      <h4>Communication</h4>
+                      <p>To send order updates, promotional offers, and important notifications</p>
+                    </div>
+                  </div>
+                  <div className="purpose-item">
+                    <div className="purpose-icon">
+                      <i className="fas fa-cogs"></i>
+                    </div>
+                    <div className="purpose-content">
+                      <h4>Service Improvement</h4>
+                      <p>To analyze usage patterns and improve our platform and services</p>
+                    </div>
+                  </div>
+                  <div className="purpose-item">
+                    <div className="purpose-icon">
+                      <i className="fas fa-shield-alt"></i>
+                    </div>
+                    <div className="purpose-content">
+                      <h4>Security & Fraud Prevention</h4>
+                      <p>To protect against fraudulent activities and ensure platform security</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="security" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">03</div>
+                <h2>Data Security</h2>
+              </div>
+              <div className="section-content">
+                <p>We implement comprehensive security measures to protect your personal information:</p>
+                <div className="security-measures">
+                  <div className="security-measure">
+                    <i className="fas fa-lock"></i>
+                    <h4>Encryption</h4>
+                    <p>All data is encrypted using industry-standard 256-bit SSL encryption</p>
+                  </div>
+                  <div className="security-measure">
+                    <i className="fas fa-server"></i>
+                    <h4>Secure Servers</h4>
+                    <p>Data stored on secure servers with restricted access and monitoring</p>
+                  </div>
+                  <div className="security-measure">
+                    <i className="fas fa-user-check"></i>
+                    <h4>Access Control</h4>
+                    <p>Strict access controls and authentication for all personnel</p>
+                  </div>
+                  <div className="security-measure">
+                    <i className="fas fa-sync-alt"></i>
+                    <h4>Regular Updates</h4>
+                    <p>Continuous security updates and vulnerability assessments</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="sharing" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">04</div>
+                <h2>Information Sharing</h2>
+              </div>
+              <div className="section-content">
+                <div className="sharing-policy">
+                  <div className="policy-item no-share">
+                    <i className="fas fa-times-circle"></i>
+                    <h4>We Never Share</h4>
+                    <ul>
+                      <li>Personal data with advertisers</li>
+                      <li>Contact information for marketing</li>
+                      <li>Purchase history with third parties</li>
+                      <li>Location data unnecessarily</li>
+                    </ul>
+                  </div>
+                  <div className="policy-item limited-share">
+                    <i className="fas fa-check-circle"></i>
+                    <h4>Limited Sharing Only For</h4>
+                    <ul>
+                      <li>Order fulfillment and delivery</li>
+                      <li>Payment processing</li>
+                      <li>Legal compliance requirements</li>
+                      <li>Service providers under strict agreements</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="rights" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">05</div>
+                <h2>Your Privacy Rights</h2>
+              </div>
+              <div className="section-content">
+                <div className="rights-grid">
+                  <div className="right-card">
+                    <i className="fas fa-eye"></i>
+                    <h4>Access</h4>
+                    <p>View all personal data we have about you</p>
+                    <button className="btn btn-sm btn-outline">Request Access</button>
+                  </div>
+                  <div className="right-card">
+                    <i className="fas fa-edit"></i>
+                    <h4>Correction</h4>
+                    <p>Update or correct your personal information</p>
+                    <button className="btn btn-sm btn-outline">Update Info</button>
+                  </div>
+                  <div className="right-card">
+                    <i className="fas fa-trash"></i>
+                    <h4>Deletion</h4>
+                    <p>Request deletion of your personal data</p>
+                    <button className="btn btn-sm btn-outline">Delete Data</button>
+                  </div>
+                  <div className="right-card">
+                    <i className="fas fa-download"></i>
+                    <h4>Portability</h4>
+                    <p>Download your data in a portable format</p>
+                    <button className="btn btn-sm btn-outline">Export Data</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="cookies" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">06</div>
+                <h2>Cookies Policy</h2>
+              </div>
+              <div className="section-content">
+                <p>We use cookies to enhance your experience. You can control cookie preferences in your browser settings.</p>
+                <div className="cookie-types">
+                  <div className="cookie-type">
+                    <i className="fas fa-cog"></i>
+                    <span>Essential Cookies</span>
+                    <small>Required for basic functionality</small>
+                  </div>
+                  <div className="cookie-type">
+                    <i className="fas fa-chart-bar"></i>
+                    <span>Analytics Cookies</span>
+                    <small>Help us improve our services</small>
+                  </div>
+                  <div className="cookie-type">
+                    <i className="fas fa-bullseye"></i>
+                    <span>Marketing Cookies</span>
+                    <small>Personalize your experience</small>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="contact" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">07</div>
+                <h2>Contact Our Privacy Team</h2>
+              </div>
+              <div className="section-content">
+                <div className="privacy-contact">
+                  <div className="contact-method">
+                    <i className="fas fa-envelope"></i>
+                    <div>
+                      <h4>Email</h4>
+                      <p>privacy@freshmart.com</p>
+                    </div>
+                  </div>
+                  <div className="contact-method">
+                    <i className="fas fa-phone"></i>
+                    <div>
+                      <h4>Phone</h4>
+                      <p>+91 1800-123-PRIVACY</p>
+                    </div>
+                  </div>
+                  <div className="contact-method">
+                    <i className="fas fa-map-marker-alt"></i>
+                    <div>
+                      <h4>Address</h4>
+                      <p>Privacy Officer, FreshMart<br/>123 Fresh Street, Mumbai</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
       </div>
     </div>
   );
 
-  const RefundPage = () => (
-    <div className="page-content">
-      <div className="page-header">
-        <h1><i className="fas fa-undo"></i> Refund Policy</h1>
-        <p>Our commitment to customer satisfaction</p>
+  const HelpCenterPage = () => {
+    const [helpSearchQuery, setHelpSearchQuery] = useState('');
+    const [selectedHelpCategory, setSelectedHelpCategory] = useState('all');
+    const [expandedFAQ, setExpandedFAQ] = useState(null);
+    
+    const helpCategories = [
+      { id: 'all', name: 'All Topics', icon: 'fas fa-th-large', count: 24 },
+      { id: 'orders', name: 'Orders & Delivery', icon: 'fas fa-truck', count: 8 },
+      { id: 'payments', name: 'Payments & Refunds', icon: 'fas fa-credit-card', count: 6 },
+      { id: 'account', name: 'Account & Profile', icon: 'fas fa-user', count: 5 },
+      { id: 'products', name: 'Products & Quality', icon: 'fas fa-box', count: 5 }
+    ];
+    
+    const faqs = [
+      {
+        id: 1,
+        category: 'orders',
+        question: 'How fast is your delivery?',
+        answer: 'We deliver fresh groceries in just 10 minutes! Our delivery time may vary based on your location, weather conditions, and order volume during peak hours.'
+      },
+      {
+        id: 2,
+        category: 'orders',
+        question: 'What are your delivery hours?',
+        answer: 'We deliver 24/7! Our service is available round the clock to ensure you get your groceries whenever you need them.'
+      },
+      {
+        id: 3,
+        category: 'orders',
+        question: 'Can I track my order?',
+        answer: 'Yes! You can track your order in real-time through our app. You\'ll receive notifications at each step: order confirmed, being prepared, out for delivery, and delivered.'
+      },
+      {
+        id: 4,
+        category: 'payments',
+        question: 'What payment methods do you accept?',
+        answer: 'We accept all major payment methods including Credit/Debit cards, UPI, Digital wallets (Paytm, PhonePe, Google Pay), and Cash on Delivery.'
+      },
+      {
+        id: 5,
+        category: 'payments',
+        question: 'How do refunds work?',
+        answer: 'Refunds are processed within 3-5 business days to your original payment method. For cash payments, refunds are credited to your FreshMart wallet instantly.'
+      },
+      {
+        id: 6,
+        category: 'account',
+        question: 'How do I create an account?',
+        answer: 'Click on the Login button, then select "Sign Up". Enter your name, email, and create a password. You\'ll receive a confirmation email to verify your account.'
+      },
+      {
+        id: 7,
+        category: 'products',
+        question: 'How do you ensure product quality?',
+        answer: 'We source directly from trusted farmers and suppliers. All products go through quality checks before delivery. We guarantee freshness and offer 100% refund for any quality issues.'
+      },
+      {
+        id: 8,
+        category: 'orders',
+        question: 'Can I modify my order after placing it?',
+        answer: 'You can modify your order within 2 minutes of placement. After that, our team starts preparing your order and modifications may not be possible.'
+      }
+    ];
+    
+    const filteredFAQs = faqs.filter(faq => {
+      const matchesSearch = faq.question.toLowerCase().includes(helpSearchQuery.toLowerCase()) || 
+                           faq.answer.toLowerCase().includes(helpSearchQuery.toLowerCase());
+      const matchesCategory = selectedHelpCategory === 'all' || faq.category === selectedHelpCategory;
+      return matchesSearch && matchesCategory;
+    });
+    
+    return (
+      <div className="page-content help-center-page">
+        <div className="help-hero">
+          <div className="help-hero-bg"></div>
+          <div className="container">
+            <div className="help-hero-content">
+              <div className="help-icon-wrapper">
+                <i className="fas fa-question-circle"></i>
+              </div>
+              <h1>Help Center</h1>
+              <p>Find answers to your questions and get the help you need</p>
+              
+              <div className="help-search-bar">
+                <div className="search-input-wrapper">
+                  <i className="fas fa-search"></i>
+                  <input 
+                    type="text" 
+                    placeholder="Search for help articles, FAQs, guides..."
+                    value={helpSearchQuery}
+                    onChange={(e) => setHelpSearchQuery(e.target.value)}
+                  />
+                  <button className="search-btn">
+                    <i className="fas fa-arrow-right"></i>
+                  </button>
+                </div>
+              </div>
+              
+              <div className="help-quick-stats">
+                <div className="help-stat">
+                  <i className="fas fa-clock"></i>
+                  <span>24/7 Support</span>
+                </div>
+                <div className="help-stat">
+                  <i className="fas fa-comments"></i>
+                  <span>Live Chat</span>
+                </div>
+                <div className="help-stat">
+                  <i className="fas fa-phone"></i>
+                  <span>Phone Support</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div className="container">
+          <div className="help-categories-section">
+            <h2><i className="fas fa-th-large"></i> Browse by Category</h2>
+            <div className="help-categories-grid">
+              {helpCategories.map(category => (
+                <div 
+                  key={category.id} 
+                  className={`help-category-card ${selectedHelpCategory === category.id ? 'active' : ''}`}
+                  onClick={() => setSelectedHelpCategory(category.id)}
+                >
+                  <div className="category-icon">
+                    <i className={category.icon}></i>
+                  </div>
+                  <h3>{category.name}</h3>
+                  <p>{category.count} articles</p>
+                  <div className="category-arrow">
+                    <i className="fas fa-arrow-right"></i>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          
+          <div className="help-content-section">
+            <div className="help-main-content">
+              <div className="help-section-header">
+                <h2><i className="fas fa-question-circle"></i> Frequently Asked Questions</h2>
+                <p>Find quick answers to the most common questions</p>
+              </div>
+              
+              <div className="faq-list">
+                {filteredFAQs.map(faq => (
+                  <div key={faq.id} className={`faq-item ${expandedFAQ === faq.id ? 'expanded' : ''}`}>
+                    <div 
+                      className="faq-question"
+                      onClick={() => setExpandedFAQ(expandedFAQ === faq.id ? null : faq.id)}
+                    >
+                      <h4>{faq.question}</h4>
+                      <div className="faq-toggle">
+                        <i className={`fas ${expandedFAQ === faq.id ? 'fa-minus' : 'fa-plus'}`}></i>
+                      </div>
+                    </div>
+                    <div className="faq-answer">
+                      <p>{faq.answer}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              
+              {filteredFAQs.length === 0 && (
+                <div className="no-results">
+                  <i className="fas fa-search"></i>
+                  <h3>No results found</h3>
+                  <p>Try adjusting your search terms or browse different categories</p>
+                </div>
+              )}
+            </div>
+            
+            <div className="help-sidebar">
+              <div className="help-contact-card">
+                <h3><i className="fas fa-headset"></i> Still Need Help?</h3>
+                <p>Can't find what you're looking for? Our support team is here to help!</p>
+                
+                <div className="contact-options">
+                  <button className="contact-option" onClick={() => setCurrentPage('contact')}>
+                    <i className="fas fa-comments"></i>
+                    <div>
+                      <h4>Live Chat</h4>
+                      <p>Chat with our support team</p>
+                    </div>
+                  </button>
+                  
+                  <button className="contact-option">
+                    <i className="fas fa-phone"></i>
+                    <div>
+                      <h4>Call Us</h4>
+                      <p>+91 1800-123-4567</p>
+                    </div>
+                  </button>
+                  
+                  <button className="contact-option" onClick={() => setCurrentPage('contact')}>
+                    <i className="fas fa-envelope"></i>
+                    <div>
+                      <h4>Email Support</h4>
+                      <p>support@freshmart.com</p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+              
+              <div className="help-resources-card">
+                <h3><i className="fas fa-book"></i> Helpful Resources</h3>
+                <ul>
+                  <li>
+                    <a href="#" onClick={() => setCurrentPage('terms')}>
+                      <i className="fas fa-file-contract"></i>
+                      Terms & Conditions
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" onClick={() => setCurrentPage('privacy')}>
+                      <i className="fas fa-shield-alt"></i>
+                      Privacy Policy
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" onClick={() => setCurrentPage('refund')}>
+                      <i className="fas fa-undo"></i>
+                      Refund Policy
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#" onClick={() => setCurrentPage('about')}>
+                      <i className="fas fa-info-circle"></i>
+                      About FreshMart
+                    </a>
+                  </li>
+                </ul>
+              </div>
+              
+              <div className="help-feedback-card">
+                <h3><i className="fas fa-star"></i> Rate Our Help</h3>
+                <p>Was this helpful?</p>
+                <div className="feedback-buttons">
+                  <button className="feedback-btn positive">
+                    <i className="fas fa-thumbs-up"></i>
+                    Yes
+                  </button>
+                  <button className="feedback-btn negative">
+                    <i className="fas fa-thumbs-down"></i>
+                    No
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div className="help-bottom-section">
+            <div className="help-guides">
+              <h2><i className="fas fa-book-open"></i> Step-by-Step Guides</h2>
+              <div className="guides-grid">
+                <div className="guide-card">
+                  <div className="guide-icon">
+                    <i className="fas fa-user-plus"></i>
+                  </div>
+                  <h3>Getting Started</h3>
+                  <p>Learn how to create an account and place your first order</p>
+                  <button className="btn btn-outline btn-sm">Read Guide</button>
+                </div>
+                
+                <div className="guide-card">
+                  <div className="guide-icon">
+                    <i className="fas fa-shopping-cart"></i>
+                  </div>
+                  <h3>How to Order</h3>
+                  <p>Step-by-step guide to placing and managing your orders</p>
+                  <button className="btn btn-outline btn-sm">Read Guide</button>
+                </div>
+                
+                <div className="guide-card">
+                  <div className="guide-icon">
+                    <i className="fas fa-credit-card"></i>
+                  </div>
+                  <h3>Payment Methods</h3>
+                  <p>Learn about different payment options and how to use them</p>
+                  <button className="btn btn-outline btn-sm">Read Guide</button>
+                </div>
+                
+                <div className="guide-card">
+                  <div className="guide-icon">
+                    <i className="fas fa-truck"></i>
+                  </div>
+                  <h3>Delivery Process</h3>
+                  <p>Understand our delivery process and tracking system</p>
+                  <button className="btn btn-outline btn-sm">Read Guide</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div className="legal-content">
-        <section>
-          <h2>1. Refund Eligibility</h2>
-          <p>Refunds are available for damaged, expired, or incorrect items delivered to you.</p>
-        </section>
-        <section>
-          <h2>2. Refund Process</h2>
-          <p>Contact our support team within 24 hours of delivery. Refunds are processed within 3-5 business days.</p>
-        </section>
-        <section>
-          <h2>3. Non-Refundable Items</h2>
-          <p>Perishable items that have been consumed or used cannot be refunded unless they were defective upon delivery.</p>
-        </section>
-        <section>
-          <h2>4. Refund Methods</h2>
-          <p>Refunds are processed to the original payment method. For cash payments, refunds are provided as wallet credits.</p>
-        </section>
-        <section>
-          <h2>5. Quality Guarantee</h2>
-          <p>We guarantee the quality of all products. If you're not satisfied, we'll make it right with a full refund or replacement.</p>
-        </section>
+    );
+  };
+  
+  const RefundPage = () => (
+    <div className="page-content legal-page">
+      <div className="legal-hero refund-hero">
+        <div className="legal-hero-bg"></div>
+        <div className="container">
+          <div className="legal-hero-content">
+            <div className="legal-icon-wrapper">
+              <i className="fas fa-undo"></i>
+            </div>
+            <h1>Refund Policy</h1>
+            <p>Your satisfaction is guaranteed. Easy returns and quick refunds.</p>
+            <div className="legal-breadcrumb">
+              <span onClick={() => setCurrentPage('home')}>Home</span>
+              <i className="fas fa-chevron-right"></i>
+              <span>Refund Policy</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div className="container">
+        <div className="refund-guarantee">
+          <div className="guarantee-card">
+            <i className="fas fa-medal"></i>
+            <h3>100% Satisfaction Guarantee</h3>
+            <p>Not happy with your order? We'll make it right!</p>
+          </div>
+          <div className="guarantee-card">
+            <i className="fas fa-clock"></i>
+            <h3>24-Hour Return Window</h3>
+            <p>Report issues within 24 hours of delivery</p>
+          </div>
+          <div className="guarantee-card">
+            <i className="fas fa-money-bill-wave"></i>
+            <h3>Quick Refunds</h3>
+            <p>Refunds processed within 3-5 business days</p>
+          </div>
+        </div>
+        
+        <div className="legal-content-wrapper">
+          <div className="legal-sidebar">
+            <div className="legal-nav">
+              <h3><i className="fas fa-list"></i> Refund Guide</h3>
+              <ul>
+                <li><a href="#eligibility">Refund Eligibility</a></li>
+                <li><a href="#process">Refund Process</a></li>
+                <li><a href="#timeline">Refund Timeline</a></li>
+                <li><a href="#methods">Refund Methods</a></li>
+                <li><a href="#non-refundable">Non-Refundable Items</a></li>
+                <li><a href="#quality">Quality Guarantee</a></li>
+              </ul>
+            </div>
+            <div className="quick-refund-card">
+              <h4><i className="fas fa-headset"></i> Need a Refund?</h4>
+              <p>Contact our support team for immediate assistance</p>
+              <button className="btn btn-primary btn-sm" onClick={() => setCurrentPage('contact')}>
+                <i className="fas fa-phone"></i> Get Help Now
+              </button>
+            </div>
+          </div>
+          
+          <div className="legal-main-content">
+            <div className="legal-last-updated">
+              <i className="fas fa-calendar-alt"></i>
+              <span>Last updated: January 15, 2024</span>
+            </div>
+            
+            <section id="eligibility" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">01</div>
+                <h2>Refund Eligibility</h2>
+              </div>
+              <div className="section-content">
+                <p>We offer refunds for the following situations:</p>
+                <div className="eligibility-grid">
+                  <div className="eligibility-card eligible">
+                    <i className="fas fa-check-circle"></i>
+                    <h4>Eligible for Refund</h4>
+                    <ul>
+                      <li>Damaged or spoiled items</li>
+                      <li>Expired products</li>
+                      <li>Incorrect items delivered</li>
+                      <li>Missing items from order</li>
+                      <li>Quality issues upon delivery</li>
+                      <li>Late delivery (beyond promised time)</li>
+                    </ul>
+                  </div>
+                  <div className="eligibility-card conditions">
+                    <i className="fas fa-info-circle"></i>
+                    <h4>Refund Conditions</h4>
+                    <ul>
+                      <li>Report within 24 hours of delivery</li>
+                      <li>Provide photos of damaged items</li>
+                      <li>Items must be in original packaging</li>
+                      <li>Valid order receipt required</li>
+                      <li>Delivery person confirmation</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="process" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">02</div>
+                <h2>Refund Process</h2>
+              </div>
+              <div className="section-content">
+                <div className="process-steps">
+                  <div className="process-step">
+                    <div className="step-number">1</div>
+                    <div className="step-content">
+                      <h4>Report Issue</h4>
+                      <p>Contact our support team within 24 hours via app, phone, or email</p>
+                      <div className="step-actions">
+                        <button className="btn btn-sm btn-outline">Call Support</button>
+                        <button className="btn btn-sm btn-outline">Chat Now</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="process-step">
+                    <div className="step-number">2</div>
+                    <div className="step-content">
+                      <h4>Provide Details</h4>
+                      <p>Share order details, photos of issues, and describe the problem</p>
+                      <div className="required-info">
+                        <span><i className="fas fa-receipt"></i> Order ID</span>
+                        <span><i className="fas fa-camera"></i> Photos</span>
+                        <span><i className="fas fa-comment"></i> Description</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="process-step">
+                    <div className="step-number">3</div>
+                    <div className="step-content">
+                      <h4>Review & Approval</h4>
+                      <p>Our team reviews your request and approves eligible refunds immediately</p>
+                      <div className="review-time">
+                        <i className="fas fa-clock"></i>
+                        <span>Usually within 2 hours</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="process-step">
+                    <div className="step-number">4</div>
+                    <div className="step-content">
+                      <h4>Refund Processed</h4>
+                      <p>Refund is processed to your original payment method or wallet</p>
+                      <div className="processing-time">
+                        <i className="fas fa-money-bill-wave"></i>
+                        <span>3-5 business days</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="timeline" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">03</div>
+                <h2>Refund Timeline</h2>
+              </div>
+              <div className="section-content">
+                <div className="timeline-chart">
+                  <div className="timeline-item">
+                    <div className="timeline-time">0-24 Hours</div>
+                    <div className="timeline-desc">Report issue window</div>
+                  </div>
+                  <div className="timeline-item">
+                    <div className="timeline-time">2-4 Hours</div>
+                    <div className="timeline-desc">Review and approval</div>
+                  </div>
+                  <div className="timeline-item">
+                    <div className="timeline-time">3-5 Days</div>
+                    <div className="timeline-desc">Refund processing</div>
+                  </div>
+                  <div className="timeline-item">
+                    <div className="timeline-time">5-7 Days</div>
+                    <div className="timeline-desc">Amount credited</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="methods" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">04</div>
+                <h2>Refund Methods</h2>
+              </div>
+              <div className="section-content">
+                <div className="refund-methods">
+                  <div className="refund-method">
+                    <i className="fas fa-credit-card"></i>
+                    <h4>Card Payments</h4>
+                    <p>Refunded to original card</p>
+                    <span className="method-time">3-5 business days</span>
+                  </div>
+                  <div className="refund-method">
+                    <i className="fas fa-mobile-alt"></i>
+                    <h4>UPI/Digital Wallets</h4>
+                    <p>Instant refund to source</p>
+                    <span className="method-time">Immediate</span>
+                  </div>
+                  <div className="refund-method">
+                    <i className="fas fa-money-bill-wave"></i>
+                    <h4>Cash on Delivery</h4>
+                    <p>Credited to FreshMart wallet</p>
+                    <span className="method-time">Within 24 hours</span>
+                  </div>
+                  <div className="refund-method">
+                    <i className="fas fa-wallet"></i>
+                    <h4>FreshMart Wallet</h4>
+                    <p>Instant wallet credit</p>
+                    <span className="method-time">Immediate</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="non-refundable" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">05</div>
+                <h2>Non-Refundable Items</h2>
+              </div>
+              <div className="section-content">
+                <div className="non-refundable-info">
+                  <div className="info-card warning">
+                    <i className="fas fa-exclamation-triangle"></i>
+                    <h4>Generally Non-Refundable</h4>
+                    <ul>
+                      <li>Perishable items consumed or used</li>
+                      <li>Items reported after 24 hours</li>
+                      <li>Products without original packaging</li>
+                      <li>Custom or personalized orders</li>
+                    </ul>
+                  </div>
+                  <div className="info-card success">
+                    <i className="fas fa-shield-alt"></i>
+                    <h4>Exception: Quality Issues</h4>
+                    <p>Even consumed perishables are refundable if they were defective, spoiled, or contaminated upon delivery. Your health and satisfaction are our priority.</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+            
+            <section id="quality" className="legal-section">
+              <div className="section-header">
+                <div className="section-number">06</div>
+                <h2>Quality Guarantee</h2>
+              </div>
+              <div className="section-content">
+                <div className="quality-promise">
+                  <div className="promise-header">
+                    <i className="fas fa-award"></i>
+                    <h3>Our Quality Promise</h3>
+                  </div>
+                  <div className="promise-content">
+                    <p>We guarantee the quality of all products. If you're not completely satisfied with your purchase, we'll make it right with:</p>
+                    <div className="promise-options">
+                      <div className="promise-option">
+                        <i className="fas fa-undo"></i>
+                        <span>Full Refund</span>
+                      </div>
+                      <div className="promise-option">
+                        <i className="fas fa-exchange-alt"></i>
+                        <span>Product Replacement</span>
+                      </div>
+                      <div className="promise-option">
+                        <i className="fas fa-gift"></i>
+                        <span>Store Credit</span>
+                      </div>
+                      <div className="promise-option">
+                        <i className="fas fa-truck"></i>
+                        <span>Free Redelivery</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="satisfaction-stats">
+                  <div className="satisfaction-stat">
+                    <div className="stat-number">99.8%</div>
+                    <div className="stat-label">Customer Satisfaction</div>
+                  </div>
+                  <div className="satisfaction-stat">
+                    <div className="stat-number"> 2 Hours</div>
+                    <div className="stat-label">Average Response Time</div>
+                  </div>
+                  <div className="satisfaction-stat">
+                    <div className="stat-number">24/7</div>
+                    <div className="stat-label">Support Available</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -1172,13 +2288,16 @@ function App() {
       case 'terms': return <TermsPage />;
       case 'privacy': return <PrivacyPage />;
       case 'refund': return <RefundPage />;
+      case 'help': return <HelpCenterPage />;
       case 'profile': return <ProfilePage />;
       case 'orders': return <OrdersPage />;
       case 'admin-dashboard': return <AdminDashboard showNotification={showNotification} currentPage={currentPage} setCurrentPage={setCurrentPage} handleLogout={handleLogout} user={user} />;
       case 'admin-products': return <AdminProducts showNotification={showNotification} currentPage={currentPage} setCurrentPage={setCurrentPage} handleLogout={handleLogout} user={user} />;
       case 'admin-orders': return <AdminOrders showNotification={showNotification} currentPage={currentPage} setCurrentPage={setCurrentPage} handleLogout={handleLogout} user={user} />;
       case 'admin-customers': return <AdminCustomers showNotification={showNotification} currentPage={currentPage} setCurrentPage={setCurrentPage} handleLogout={handleLogout} user={user} />;
+      case 'admin-feedbacks': return <AdminFeedbacks showNotification={showNotification} currentPage={currentPage} setCurrentPage={setCurrentPage} handleLogout={handleLogout} user={user} />;
       case 'admin-profile': return <AdminProfile showNotification={showNotification} user={user} currentPage={currentPage} setCurrentPage={setCurrentPage} handleLogout={handleLogout} />;
+      case 'feedback': return <FeedbackForm setCurrentPage={setCurrentPage} showNotification={showNotification} />;
       case 'login': 
         return (
           <div className="auth-page">
@@ -1579,12 +2698,20 @@ function App() {
             <span>🌱 Fresh & Organic Products</span>
             <span>💰 Best Prices Guaranteed</span>
             <span>🛒 Shop Now & Save Big</span>
+            <span>🎉 Special Weekend Offers</span>
+            <span>🏆 Premium Quality Assured</span>
+            <span>⭐ 5-Star Customer Service</span>
+            <span>🎯 Daily Flash Deals</span>
             <span>🔥 MEGA SALE: Up to 50% OFF</span>
             <span>🚚 Free Delivery on All Orders</span>
             <span>⚡ 10-Minute Delivery Available</span>
             <span>🌱 Fresh & Organic Products</span>
             <span>💰 Best Prices Guaranteed</span>
             <span>🛒 Shop Now & Save Big</span>
+            <span>🎉 Special Weekend Offers</span>
+            <span>🏆 Premium Quality Assured</span>
+            <span>⭐ 5-Star Customer Service</span>
+            <span>🎯 Daily Flash Deals</span>
           </div>
         </div>
       )}
@@ -1619,10 +2746,10 @@ function App() {
         </div>
       )}
 
-      {!hideAuthElements && !isAdminPage && getTotalItems() > 0 && (
+      {!hideAuthElements && !isAdminPage && (
         <div className="floating-cart" onClick={() => setCurrentPage('cart')}>
           <i className="fas fa-shopping-cart"></i>
-          <span className="cart-count">{getTotalItems()}</span>
+          {getTotalItems() > 0 && <span className="cart-count">{getTotalItems()}</span>}
         </div>
       )}
 
@@ -1633,54 +2760,88 @@ function App() {
       {!isAdminPage && (
         <footer className="footer">
           <div className="container">
+            <div className="footer-stats">
+              <div className="footer-stat">
+                <span className="footer-stat-number">10M+</span>
+                <span className="footer-stat-label">Happy Customers</span>
+              </div>
+              <div className="footer-stat">
+                <span className="footer-stat-number">500+</span>
+                <span className="footer-stat-label">Cities Served</span>
+              </div>
+              <div className="footer-stat">
+                <span className="footer-stat-number">10</span>
+                <span className="footer-stat-label">Min Delivery</span>
+              </div>
+              <div className="footer-stat">
+                <span className="footer-stat-number">24/7</span>
+                <span className="footer-stat-label">Support</span>
+              </div>
+            </div>
+            
             <div className="footer-content">
               <div className="footer-section">
                 <div className="footer-logo">
                   <i className="fas fa-leaf"></i>
                   <span>FreshMart</span>
                 </div>
-                <p>Your trusted partner for fresh groceries delivered in 10 minutes. Quality products, unbeatable prices, lightning-fast delivery.</p>
+                <p>Your trusted partner for fresh groceries delivered in 10 minutes. Quality products, unbeatable prices, lightning-fast delivery to your doorstep.</p>
                 <div className="social-links">
-                  <a href="#"><i className="fab fa-facebook"></i></a>
-                  <a href="#"><i className="fab fa-twitter"></i></a>
-                  <a href="#"><i className="fab fa-instagram"></i></a>
-                  <a href="#"><i className="fab fa-youtube"></i></a>
+                  <a href="#" title="Facebook"><i className="fab fa-facebook-f"></i></a>
+                  <a href="#" title="Twitter"><i className="fab fa-twitter"></i></a>
+                  <a href="#" title="Instagram"><i className="fab fa-instagram"></i></a>
+                  <a href="#" title="YouTube"><i className="fab fa-youtube"></i></a>
+                  <a href="#" title="LinkedIn"><i className="fab fa-linkedin-in"></i></a>
+                </div>
+                
+                <div className="footer-newsletter">
+                  <h4><i className="fas fa-envelope"></i> Stay Updated</h4>
+                  <p>Get the latest offers and updates delivered to your inbox</p>
+                  <div className="newsletter-form">
+                    <input type="email" placeholder="Enter your email address" />
+                    <button type="button">
+                      <i className="fas fa-paper-plane"></i> Subscribe
+                    </button>
+                  </div>
                 </div>
               </div>
               
               <div className="footer-section">
-                <h4>Quick Links</h4>
+                <h4><i className="fas fa-link"></i> Quick Links</h4>
                 <ul>
-                  <li><a href="#" onClick={() => setCurrentPage('home')}>Home</a></li>
-                  <li><a href="#" onClick={() => setCurrentPage('products')}>Products</a></li>
-                  <li><a href="#" onClick={() => setCurrentPage('about')}>About Us</a></li>
-                  <li><a href="#" onClick={() => setCurrentPage('contact')}>Contact</a></li>
+                  <li><a href="#" onClick={() => setCurrentPage('home')}><i className="fas fa-home"></i> Home</a></li>
+                  <li><a href="#" onClick={() => setCurrentPage('products')}><i className="fas fa-shopping-bag"></i> Products</a></li>
+                  <li><a href="#" onClick={() => setCurrentPage('about')}><i className="fas fa-info-circle"></i> About Us</a></li>
+                  <li><a href="#" onClick={() => setCurrentPage('contact')}><i className="fas fa-phone"></i> Contact</a></li>
+                  <li><a href="#" onClick={() => setCurrentPage('help')}><i className="fas fa-question-circle"></i> Help Center</a></li>
                 </ul>
               </div>
               
               <div className="footer-section">
-                <h4>Categories</h4>
+                <h4><i className="fas fa-th-large"></i> Categories</h4>
                 <ul>
-                  <li><a href="#" onClick={() => { setSelectedCategory('flour'); setCurrentPage('products'); }}>Flours & Grains</a></li>
-                  <li><a href="#" onClick={() => { setSelectedCategory('rice'); setCurrentPage('products'); }}>Rice Varieties</a></li>
-                  <li><a href="#" onClick={() => { setSelectedCategory('dal'); setCurrentPage('products'); }}>Dals & Pulses</a></li>
-                  <li><a href="#" onClick={() => { setSelectedCategory('oil'); setCurrentPage('products'); }}>Oils</a></li>
+                  <li><a href="#" onClick={() => { setSelectedCategory('flour'); setCurrentPage('products'); }}><i className="fas fa-seedling"></i> Flours & Grains</a></li>
+                  <li><a href="#" onClick={() => { setSelectedCategory('rice'); setCurrentPage('products'); }}><i className="fas fa-leaf"></i> Rice Varieties</a></li>
+                  <li><a href="#" onClick={() => { setSelectedCategory('dal'); setCurrentPage('products'); }}><i className="fas fa-circle"></i> Dals & Pulses</a></li>
+                  <li><a href="#" onClick={() => { setSelectedCategory('oil'); setCurrentPage('products'); }}><i className="fas fa-tint"></i> Cooking Oils</a></li>
+                  <li><a href="#" onClick={() => { setSelectedCategory('spices'); setCurrentPage('products'); }}><i className="fas fa-pepper-hot"></i> Spices</a></li>
                 </ul>
               </div>
               
               <div className="footer-section">
-                <h4>Support</h4>
+                <h4><i className="fas fa-shield-alt"></i> Support & Legal</h4>
                 <ul>
-                  <li><a href="#" onClick={() => setCurrentPage('terms')}>Terms & Conditions</a></li>
-                  <li><a href="#" onClick={() => setCurrentPage('privacy')}>Privacy Policy</a></li>
-                  <li><a href="#" onClick={() => setCurrentPage('refund')}>Refund Policy</a></li>
-                  <li><a href="#">Help Center</a></li>
+                  <li><a href="#" onClick={() => setCurrentPage('terms')}><i className="fas fa-file-contract"></i> Terms & Conditions</a></li>
+                  <li><a href="#" onClick={() => setCurrentPage('privacy')}><i className="fas fa-user-shield"></i> Privacy Policy</a></li>
+                  <li><a href="#" onClick={() => setCurrentPage('refund')}><i className="fas fa-undo"></i> Refund Policy</a></li>
+                  <li><a href="#" onClick={() => setCurrentPage('contact')}><i className="fas fa-headset"></i> Customer Support</a></li>
+                  <li><a href="#"><i className="fas fa-truck"></i> Track Your Order</a></li>
                 </ul>
               </div>
             </div>
             
             <div className="footer-bottom">
-              <p>&copy; 2024 FreshMart. All rights reserved. | Made with ❤️ for fresh grocery delivery</p>
+              <p>&copy; 2024 FreshMart. All rights reserved. | Made with ❤️ for fresh grocery delivery | Delivering happiness in 10 minutes</p>
             </div>
           </div>
         </footer>
@@ -1688,63 +2849,140 @@ function App() {
 
       {showBill && (
         <div className={`bill-modal ${showBill ? 'show' : ''}`}>
-          <div className="bill-content">
-            <div className="bill-header">
-              <h2><i className="fas fa-receipt"></i> Order Bill</h2>
+          <div className="invoice-content">
+            <div className="invoice-header">
+              <div className="invoice-company">
+                <div className="company-logo">
+                  <i className="fas fa-leaf"></i>
+                  <span>FreshMart</span>
+                </div>
+                <div className="company-details">
+                  <p>Fresh Groceries in 10 Minutes</p>
+                  <p>📍 123 Fresh Street, Mumbai, India</p>
+                  <p>📞 +91 1800-123-4567 | 📧 support@freshmart.com</p>
+                </div>
+              </div>
               <button className="close-btn" onClick={() => setShowBill(false)}>&times;</button>
             </div>
-            <div className="bill-body">
-              <div className="bill-info">
-                <p><strong>Order ID:</strong> #FM{Date.now().toString().slice(-6)}</p>
-                <p><strong>Date:</strong> {new Date().toLocaleDateString()}</p>
-                <p><strong>Customer:</strong> {user ? user.name : 'Guest User'}</p>
+            
+            <div className="invoice-title">
+              <h2>INVOICE</h2>
+              <div className="invoice-number">#FM{Date.now().toString().slice(-6)}</div>
+            </div>
+            
+            <div className="invoice-details">
+              <div className="invoice-left">
+                <h4>Bill To:</h4>
+                <div className="customer-info">
+                  <p><strong>{user ? user.name : 'Guest User'}</strong></p>
+                  <p>{user ? user.email : 'guest@example.com'}</p>
+                  <p>Delivery Address: Your Location</p>
+                </div>
               </div>
-              <div className="bill-items">
-                {cartItems.map(item => (
-                  <div key={item.id} className="bill-item">
-                    <span>{item.name} (x{item.quantity})</span>
-                    <span>₹{item.price * item.quantity}</span>
+              <div className="invoice-right">
+                <div className="invoice-meta">
+                  <p><strong>Invoice Date:</strong> {new Date().toLocaleDateString()}</p>
+                  <p><strong>Due Date:</strong> Immediate</p>
+                  <p><strong>Payment Method:</strong> Online</p>
+                  <p><strong>Delivery Time:</strong> 10 Minutes</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="invoice-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Qty</th>
+                    <th>Rate</th>
+                    <th>Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cartItems.map(item => (
+                    <tr key={item.id}>
+                      <td>{item.name}</td>
+                      <td>{item.quantity}</td>
+                      <td>₹{item.price}</td>
+                      <td>₹{item.price * item.quantity}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            
+            <div className="invoice-summary">
+              <div className="summary-left">
+                <div className="qr-section">
+                  <h4>Feedback QR Code</h4>
+                  <div className="qr-code">
+                    <img 
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent('https://docs.google.com/forms/d/e/1FAIpQLSfLN0O3pnzJcUNt93LZva3FhApzYGQwSG_JeqEAsvvXnPoc7g/viewform?usp=publish-editor')}`}
+                      alt="Feedback QR Code"
+                      style={{width: '120px', height: '120px', border: '2px solid #667eea', borderRadius: '8px'}}
+                    />
                   </div>
-                ))}
+                  <p>Scan to rate your experience</p>
+                </div>
               </div>
-              <div className="bill-summary">
-                <div className="bill-row total">
-                  <span>Total Amount:</span>
+              <div className="summary-right">
+                <div className="summary-row">
+                  <span>Subtotal:</span>
                   <span>₹{getTotalPrice()}</span>
                 </div>
-              </div>
-              <div className="bill-footer">
-                <p>Thank you for shopping with FreshMart!</p>
-                <div className="bill-actions">
-                  <button className="btn btn-primary" onClick={async () => {
-                    if (!user) {
-                      showNotification('Please login to place order');
-                      setCurrentPage('login');
-                      return;
-                    }
-                    
-                    try {
-                      const orderData = {
-                        items: cartItems.map(item => ({
-                          productId: item._id || item.id,
-                          name: item.name,
-                          price: item.price,
-                          quantity: item.quantity,
-                          image: item.image
-                        })),
-                        totalAmount: getTotalPrice()
-                      };
-                      
-                      const response = await ordersAPI.create(orderData);
-                      setOrders([response.order, ...orders]);
-                      showNotification('Order confirmed! Delivery in 10 minutes 🚚');
-                      setShowBill(false);
-                      setCartItems([]);
-                    } catch (error) {
-                      showNotification('Error placing order: ' + error.message);
-                    }
-                  }}>Confirm Order</button>
+                <div className="summary-row">
+                  <span>Delivery Fee:</span>
+                  <span className="free">FREE</span>
                 </div>
+                <div className="summary-row">
+                  <span>Discount (10%):</span>
+                  <span className="discount">-₹{Math.floor(getTotalPrice() * 0.1)}</span>
+                </div>
+                <div className="summary-row total">
+                  <span><strong>Total Amount:</strong></span>
+                  <span><strong>₹{getTotalPrice() - Math.floor(getTotalPrice() * 0.1)}</strong></span>
+                </div>
+              </div>
+            </div>
+            
+            <div className="invoice-footer">
+              <div className="footer-note">
+                <p><strong>Thank you for choosing FreshMart!</strong></p>
+                <p>🚚 Your order will be delivered within 10 minutes</p>
+                <p>💚 Fresh quality guaranteed or 100% refund</p>
+                <p>📞 Need help? Call us at +91 1800-123-4567</p>
+              </div>
+              <div className="invoice-actions">
+                <button className="btn btn-secondary" onClick={() => window.print()}>🖨️ Print Invoice</button>
+                <button className="btn btn-primary" onClick={async () => {
+                  if (!user) {
+                    showNotification('Please login to place order');
+                    setCurrentPage('login');
+                    return;
+                  }
+                  
+                  try {
+                    const orderData = {
+                      items: cartItems.map(item => ({
+                        productId: item._id || item.id,
+                        name: item.name,
+                        price: item.price,
+                        quantity: item.quantity,
+                        image: item.image
+                      })),
+                      totalAmount: getTotalPrice() - Math.floor(getTotalPrice() * 0.1)
+                    };
+                    
+                    const response = await ordersAPI.create(orderData);
+                    setOrders([response.order, ...orders]);
+                    showNotification('Order confirmed! Delivery in 10 minutes 🚚');
+                    setShowBill(false);
+                    setCartItems([]);
+                  } catch (error) {
+                    showNotification('Error placing order: ' + error.message);
+                  }
+                }}>✅ Confirm Order</button>
               </div>
             </div>
           </div>

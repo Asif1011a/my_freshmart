@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshMart Feedback</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem;
+        }
+        .container { 
+            background: white; border-radius: 20px; padding: 2rem; max-width: 500px; width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3); position: relative; overflow: hidden;
+        }
+        .container::before { 
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+        .logo { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-bottom: 1.5rem; }
+        .logo span { font-size: 1.8rem; font-weight: bold; color: #2d3748; }
+        h1 { color: #2d3748; font-size: 1.8rem; font-weight: 800; margin-bottom: 0.5rem; text-align: center; }
+        p { color: #718096; font-size: 1rem; text-align: center; margin-bottom: 2rem; }
+        .rating { text-align: center; margin-bottom: 2rem; }
+        .rating h3 { color: #2d3748; font-size: 1.2rem; font-weight: 700; margin-bottom: 1rem; }
+        .stars { display: flex; justify-content: center; gap: 0.5rem; margin-bottom: 1rem; }
+        .star { background: none; border: none; font-size: 2rem; color: #e2e8f0; cursor: pointer; 
+                transition: all 0.3s ease; padding: 0.5rem; border-radius: 50%; }
+        .star:hover, .star.active { color: #fbbf24; transform: scale(1.1); }
+        .rating-text { font-size: 1.1rem; font-weight: 600; color: #4a5568; min-height: 25px; }
+        textarea { width: 100%; padding: 1rem; border: 2px solid #e2e8f0; border-radius: 12px; 
+                  font-size: 1rem; font-family: inherit; resize: vertical; margin-bottom: 1.5rem; }
+        textarea:focus { outline: none; border-color: #667eea; }
+        .quick { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 2rem; }
+        .quick-btn { background: #f7fafc; border: 2px solid #e2e8f0; padding: 0.6rem 1rem; 
+                    border-radius: 20px; cursor: pointer; font-size: 0.8rem; transition: all 0.3s ease; }
+        .quick-btn:hover, .quick-btn.selected { background: #667eea; border-color: #667eea; color: white; }
+        .submit { background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none;
+                 padding: 1rem 2rem; border-radius: 12px; font-size: 1rem; font-weight: 600; cursor: pointer;
+                 width: 100%; transition: all 0.3s ease; }
+        .submit:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(102,126,234,0.4); }
+        .submit:disabled { opacity: 0.5; cursor: not-allowed; }
+        .success { text-align: center; padding: 2rem; display: none; }
+        .success-icon { font-size: 3rem; color: #38a169; margin-bottom: 1rem; }
+        .success h2 { color: #2d3748; font-size: 1.5rem; font-weight: 800; margin-bottom: 1rem; }
+        .success p { color: #718096; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="form">
+            <div class="logo">
+                <span>🌿 FreshMart</span>
+            </div>
+            <h1>Rate Your Experience</h1>
+            <p>Help us improve our service</p>
+            
+            <div class="rating">
+                <h3>How was your experience?</h3>
+                <div class="stars">
+                    <button class="star" onclick="rate(1)">⭐</button>
+                    <button class="star" onclick="rate(2)">⭐</button>
+                    <button class="star" onclick="rate(3)">⭐</button>
+                    <button class="star" onclick="rate(4)">⭐</button>
+                    <button class="star" onclick="rate(5)">⭐</button>
+                </div>
+                <div class="rating-text" id="ratingText">Please rate your experience</div>
+            </div>
+            
+            <textarea id="feedback" placeholder="Tell us more about your experience (optional)" rows="3"></textarea>
+            
+            <div class="quick">
+                <button class="quick-btn" onclick="toggle(this)">Fast Delivery 🚚</button>
+                <button class="quick-btn" onclick="toggle(this)">Fresh Products 🥬</button>
+                <button class="quick-btn" onclick="toggle(this)">Great Service 👍</button>
+                <button class="quick-btn" onclick="toggle(this)">Good Packaging 📦</button>
+            </div>
+            
+            <button class="submit" id="submitBtn" onclick="submit()" disabled>Submit Feedback</button>
+        </div>
+        
+        <div class="success" id="success">
+            <div class="success-icon">✅</div>
+            <h2>Thank You!</h2>
+            <p>Your feedback has been submitted successfully.</p>
+        </div>
+    </div>
+
+    <script>
+        let rating = 0;
+        const texts = ['Please rate your experience', '😞 Poor', '😐 Fair', '🙂 Good', '😊 Very Good', '🤩 Excellent'];
+        
+        function rate(r) {
+            rating = r;
+            document.querySelectorAll('.star').forEach((s, i) => {
+                s.classList.toggle('active', i < r);
+            });
+            document.getElementById('ratingText').textContent = texts[r];
+            document.getElementById('submitBtn').disabled = r === 0;
+        }
+        
+        function toggle(btn) {
+            btn.classList.toggle('selected');
+        }
+        
+        function submit() {
+            if (rating === 0) return;
+            document.getElementById('form').style.display = 'none';
+            document.getElementById('success').style.display = 'block';
+        }
+    </script>
+</body>
+</html>

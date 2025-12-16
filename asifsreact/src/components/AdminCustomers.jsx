@@ -7,6 +7,9 @@ const AdminCustomers = ({ showNotification, currentPage, setCurrentPage, handleL
   const [orders, setOrders] = useState([]);
   const [activeTab, setActiveTab] = useState('customers');
   const [loading, setLoading] = useState(true);
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [showCustomerDetails, setShowCustomerDetails] = useState(false);
+  const [customerOrders, setCustomerOrders] = useState([]);
 
   useEffect(() => {
     loadData();
@@ -82,11 +85,20 @@ const AdminCustomers = ({ showNotification, currentPage, setCurrentPage, handleL
       />
       
       <div className="page-content">
-        <div className="page-header">
-          <h1><i className="fas fa-users"></i> Customer & Order Management</h1>
-          <p>Manage your customers and orders</p>
+        <div className="customers-hero-section">
+          <div className="customers-welcome">
+            <h1><i className="fas fa-users"></i> Customer Management</h1>
+            <p>View customer details, manage accounts, and track order history</p>
+          </div>
+          <div className="customers-image">
+            <img src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=400&h=250&fit=crop" alt="Customer Management" />
+          </div>
         </div>
         <div className="container">
+          <div className="section-header">
+            <h2><i className="fas fa-users"></i> Customer & Order Management</h2>
+            <p>Comprehensive customer and order management tools</p>
+          </div>
           <div className="admin-tabs">
             <button 
               className={`admin-tab ${activeTab === 'customers' ? 'active' : ''}`}
@@ -143,7 +155,27 @@ const AdminCustomers = ({ showNotification, currentPage, setCurrentPage, handleL
                     <div className="user-actions">
                       <button 
                         className="btn btn-sm btn-secondary"
-                        onClick={() => showNotification('Feature coming soon!')}
+                        onClick={async () => {
+                          setSelectedCustomer(customer);
+                          try {
+                            console.log('Customer:', customer);
+                            console.log('All orders:', orders);
+                            const customerOrdersData = orders.filter(order => {
+                              console.log('Checking order:', order);
+                              return order.user?._id === customer._id || 
+                                     order.userId === customer._id ||
+                                     order.user?.email === customer.email ||
+                                     order.customerEmail === customer.email ||
+                                     order.user?.name === customer.name;
+                            });
+                            console.log('Filtered customer orders:', customerOrdersData);
+                            setCustomerOrders(customerOrdersData);
+                          } catch (error) {
+                            console.error('Error filtering customer orders:', error);
+                            setCustomerOrders([]);
+                          }
+                          setShowCustomerDetails(true);
+                        }}
                       >
                         <i className="fas fa-eye"></i> View Details
                       </button>
@@ -249,6 +281,98 @@ const AdminCustomers = ({ showNotification, currentPage, setCurrentPage, handleL
           )}
         </div>
       </div>
+
+      {/* Customer Details Modal */}
+      {showCustomerDetails && selectedCustomer && (
+        <div className="bill-modal show">
+          <div className="bill-content">
+            <div className="bill-header">
+              <h2><i className="fas fa-user"></i> Customer Details</h2>
+              <button className="close-btn" onClick={() => setShowCustomerDetails(false)}>&times;</button>
+            </div>
+            <div className="bill-body">
+              <div className="customer-details-container">
+                <div className="customer-profile-section">
+                  <div className="customer-avatar-large">
+                    <i className="fas fa-user-circle"></i>
+                  </div>
+                  <div className="customer-basic-info">
+                    <h3>{selectedCustomer.name}</h3>
+                    <p className="customer-email">{selectedCustomer.email}</p>
+                    <span className="customer-role">{selectedCustomer.role === 'admin' ? 'Administrator' : 'Customer'}</span>
+                  </div>
+                </div>
+                
+                <div className="customer-info-grid">
+                  <div className="info-item">
+                    <div className="info-label">
+                      <i className="fas fa-user"></i> Full Name
+                    </div>
+                    <div className="info-value">{selectedCustomer.name}</div>
+                  </div>
+                  <div className="info-item">
+                    <div className="info-label">
+                      <i className="fas fa-envelope"></i> Email Address
+                    </div>
+                    <div className="info-value">{selectedCustomer.email}</div>
+                  </div>
+                  <div className="info-item">
+                    <div className="info-label">
+                      <i className="fas fa-shield-alt"></i> Account Type
+                    </div>
+                    <div className="info-value">{selectedCustomer.role === 'admin' ? 'Administrator' : 'Customer'}</div>
+                  </div>
+                  <div className="info-item">
+                    <div className="info-label">
+                      <i className="fas fa-calendar"></i> Member Since
+                    </div>
+                    <div className="info-value">{selectedCustomer.createdAt ? new Date(selectedCustomer.createdAt).toLocaleDateString() : 'N/A'}</div>
+                  </div>
+                </div>
+                
+                <div className="customer-stats-section">
+                  <h4><i className="fas fa-chart-bar"></i> Customer Statistics</h4>
+                  <div className="customer-stats-grid">
+                    <div className="customer-stat-item">
+                      <div className="stat-number">{customerOrders.length}</div>
+                      <div className="stat-label">Total Orders</div>
+                    </div>
+                    <div className="customer-stat-item">
+                      <div className="stat-number">₹{customerOrders.reduce((total, order) => total + (order.totalAmount || 0), 0)}</div>
+                      <div className="stat-label">Total Spent</div>
+                    </div>
+                    <div className="customer-stat-item">
+                      <div className="stat-number">{selectedCustomer.role === 'admin' ? 'Admin' : 'Gold'}</div>
+                      <div className="stat-label">Status</div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="customer-orders-section">
+                  <h4><i className="fas fa-shopping-bag"></i> Recent Orders</h4>
+                  <div className="customer-orders-list">
+                    {customerOrders.slice(0, 5).map(order => (
+                      <div key={order._id} className="customer-order-item">
+                        <div className="order-info">
+                          <span className="order-id">#{order.orderId}</span>
+                          <span className="order-date">{new Date(order.createdAt).toLocaleDateString()}</span>
+                        </div>
+                        <div className="order-amount">₹{order.totalAmount}</div>
+                        <div className="order-status">
+                          <span className={`status-badge ${order.status}`}>{order.status}</span>
+                        </div>
+                      </div>
+                    ))}
+                    {customerOrders.length === 0 && (
+                      <p className="no-orders">No orders found for this customer</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

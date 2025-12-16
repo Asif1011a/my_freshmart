@@ -93,9 +93,14 @@ const AdminProducts = ({ currentPage, setCurrentPage, handleLogout, user }) => {
       />
       <div className="admin-main">
         <div className="page-content">
-        <div className="page-header">
-          <h1><i className="fas fa-box"></i> Product Management</h1>
-          <p>Manage your store inventory</p>
+        <div className="products-hero-section">
+          <div className="products-welcome">
+            <h1><i className="fas fa-box"></i> Product Management</h1>
+            <p>Manage your store inventory with ease - add, edit, and organize products</p>
+          </div>
+          <div className="products-image">
+            <img src="https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=400&h=250&fit=crop" alt="Product Management" />
+          </div>
         </div>
         <div className="container">
           <div className="product-actions">

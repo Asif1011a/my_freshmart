@@ -48,7 +48,7 @@ app.use((req, res, next) => {
     next();
 });
 
-// Basic route
+// Basic route - Updated for Netlify deployment
 app.get('/', (req, res) => {
     res.json({ message: 'FreshMart Backend API is running!' });
 });
